@@ -2,11 +2,6 @@ IDENTIFICATION DIVISION.
        PROGRAM-ID. CAT-CO-LOGISTICS.
        AUTHOR. ANDY - SOLVARSAURUS GITHUB.
 
-       ENVIRONMENT DIVISION.
-       CONFIGURATION SECTION.
-       SPECIAL-NAMES.
-           C01 IS TO-TOP-OF-PAGE.
-
        DATA DIVISION.
        WORKING-STORAGE SECTION.
 
@@ -14,12 +9,14 @@ IDENTIFICATION DIVISION.
        *> SIMULATED INPUT FILE (HARDCODED FOR PORTABILITY)
        *> NOTE: ***USUALLY THIS WOULD BE AN 'FD' IN FILE SECTION
        *> ---------------------------------------------------
+       78  MAX-RECORDS                VALUE 10.
+
        01  INTERNAL-FILE.
-           05  FILE-RECORD OCCURS 10 TIMES INDEXED BY F-IDX.
+           05  FILE-RECORD OCCURS MAX-RECORDS TIMES INDEXED BY F-IDX.
                10  IN-CATEGORY     PIC X(10).
                10  IN-ITEM-NAME    PIC X(15).
                10  IN-QUANTITY     PIC 9(4).
-               10  IN-PRICE        PIC 9(3)V99.
+               10  IN-PRICE        PIC 9(4)V99.
 
        *> ---------------------------------------------------
        *> REPORT VARIABLES
@@ -28,74 +25,76 @@ IDENTIFICATION DIVISION.
            05  END-OF-FILE        PIC X(1) VALUE 'N'.
                88  NO-MORE-DATA    VALUE 'Y'.
 
-       01  CONTROL-BREAK-VARS.
-           05  PREV-CATEGORY      PIC X(10) VALUE SPACES.
-           05  FIRST-RECORD       PIC X(1) VALUE 'Y'.
+       01  PREV-CATEGORY          PIC X(10).
 
+       *> 9999 x 9999.99 needs 8 integer digits; ten rows need 9.
        01  ACCUMULATORS.
-           05  SUB-QTY            PIC 9(6) VALUE 0.
-           05  SUB-TOTAL-VAL      PIC 9(8)V99 VALUE 0.
-           05  GRAND-QTY          PIC 9(8) VALUE 0.
-           05  GRAND-TOTAL-VAL    PIC 9(10)V99 VALUE 0.
-           05  CALC-ROW-VAL       PIC 9(6)V99.
+           05  SUB-TOTAL-VAL      PIC 9(9)V99 VALUE 0.
+           05  GRAND-TOTAL-VAL    PIC 9(9)V99 VALUE 0.
+           05  CALC-ROW-VAL       PIC 9(8)V99.
 
+       *> LINE-COUNT starts high so the first record prints the heading.
        01  PAGE-CONTROL.
-           05  LINE-COUNT         PIC 9(2) VALUE 0.
+           05  LINE-COUNT         PIC 9(2) VALUE 99.
            05  PAGE-NUM           PIC 9(2) VALUE 0.
-           05  LINES-PER-PAGE     PIC 9(2) VALUE 15.
+           05  LINES-PER-PAGE     PIC 9(2) VALUE 25.
 
        *> ---------------------------------------------------
        *> OUTPUT FORMATTING (PRINT LINES)
+       *> Every money field ends in column 62.
        *> ---------------------------------------------------
        01  HEADER-1.
            05  FILLER             PIC X(20) VALUE "DATE: 10/25/1985".
-           05  FILLER             PIC X(25) VALUE SPACES.
-           05  FILLER             PIC X(20) VALUE "CAT-CO LOGISTICS".
-           05  FILLER             PIC X(10) VALUE "PAGE:".
+           05  FILLER             PIC X(12) VALUE SPACES.
+           05  FILLER             PIC X(16) VALUE "CAT-CO LOGISTICS".
+           05  FILLER             PIC X(6)  VALUE SPACES.
+           05  FILLER             PIC X(6)  VALUE "PAGE: ".
            05  PRN-PAGE-NUM       PIC Z9.
 
        01  HEADER-2.
            05  FILLER             PIC X(12) VALUE "CATEGORY".
            05  FILLER             PIC X(17) VALUE "ITEM".
-           05  FILLER             PIC X(10) VALUE "QTY".
-           05  FILLER             PIC X(12) VALUE "PRICE".
-           05  FILLER             PIC X(15) VALUE "TOTAL VALUE".
+           05  FILLER             PIC X(5)  VALUE "  QTY".
+           05  FILLER             PIC X(2)  VALUE SPACES.
+           05  FILLER             PIC X(9)  VALUE "    PRICE".
+           05  FILLER             PIC X(2)  VALUE SPACES.
+           05  FILLER             PIC X(15) VALUE "    TOTAL VALUE".
 
        01  HEADER-LINE.
-           05  FILLER             PIC X(66) VALUE ALL "-".
+           05  FILLER             PIC X(62) VALUE ALL "-".
 
        01  DETAIL-LINE.
            05  PRN-CAT            PIC X(12).
            05  PRN-ITEM           PIC X(17).
            05  PRN-QTY            PIC Z,ZZ9.
-           05  FILLER             PIC X(5) VALUE SPACES.
-           05  PRN-PRICE          PIC $$$9.99.
-           05  FILLER             PIC X(3) VALUE SPACES.
-           05  PRN-ROW-TOT        PIC $$,$$$9.99.
+           05  FILLER             PIC X(2) VALUE SPACES.
+           05  PRN-PRICE          PIC $$,$$9.99.
+           05  FILLER             PIC X(2) VALUE SPACES.
+           05  PRN-ROW-TOT        PIC $$$$,$$$,$$9.99.
 
        01  SUBTOTAL-LINE.
            05  FILLER             PIC X(29) VALUE SPACES.
            05  FILLER             PIC X(18) VALUE "   * CATEGORY SUB:".
-           05  PRN-SUB-VAL        PIC $$$,$$$9.99.
+           05  PRN-SUB-VAL        PIC $$$$,$$$,$$9.99.
 
        01  GRAND-TOTAL-LINE.
            05  FILLER             PIC X(29) VALUE SPACES.
            05  FILLER             PIC X(18) VALUE " *** GRAND TOTAL :".
-           05  PRN-GRAND-VAL      PIC $$,$$$,$$$9.99.
+           05  PRN-GRAND-VAL      PIC $$$$,$$$,$$9.99.
 
        PROCEDURE DIVISION.
        MAIN-LOGIC.
            PERFORM LOAD-MOCK-DATA.
            PERFORM PRINT-TITLE-ART.
-           
-           *> BATCH PROCESS START
-           MOVE 1 TO F-IDX.
-           PERFORM PROCESS-RECORDS UNTIL F-IDX > 10.
-           
-           *> FORCE FINAL BREAK AND TOTALS
+
+           MOVE IN-CATEGORY(1) TO PREV-CATEGORY.
+           PERFORM PROCESS-RECORD
+               VARYING F-IDX FROM 1 BY 1
+               UNTIL F-IDX > MAX-RECORDS OR NO-MORE-DATA.
+
            PERFORM CATEGORY-BREAK.
            PERFORM PRINT-GRAND-TOTAL.
-           
+
            DISPLAY " ".
            DISPLAY "BATCH COMPLETED SUCCESSFULLY."
            STOP RUN.
@@ -103,74 +102,55 @@ IDENTIFICATION DIVISION.
        *> ---------------------------------------------------
        *> CORE BATCH LOGIC
        *> ---------------------------------------------------
-       PROCESS-RECORDS.
-           *> READ LOGIC (SIMULATED)
+       PROCESS-RECORD.
            IF FILE-RECORD(F-IDX) = SPACES
                SET NO-MORE-DATA TO TRUE
            ELSE
-               *> CHECK FOR CONTROL BREAK (Did Category Change?)
-               IF FIRST-RECORD = 'Y'
+               IF IN-CATEGORY(F-IDX) NOT = PREV-CATEGORY
+                   PERFORM CATEGORY-BREAK
                    MOVE IN-CATEGORY(F-IDX) TO PREV-CATEGORY
-                   MOVE 'N' TO FIRST-RECORD
-               ELSE
-                   IF IN-CATEGORY(F-IDX) NOT = PREV-CATEGORY
-                       PERFORM CATEGORY-BREAK
-                   END-IF
                END-IF
 
-               *> PAGE BREAK CHECK
-               IF LINE-COUNT > LINES-PER-PAGE
-                   PERFORM PRINT-HEADINGS
-               END-IF
+               PERFORM CHECK-PAGE
 
-               *> CALCULATE ROW
                COMPUTE CALC-ROW-VAL = IN-QUANTITY(F-IDX) * IN-PRICE(F-IDX)
+                   ON SIZE ERROR
+                       DISPLAY "ROW VALUE OVERFLOW, RECORD " F-IDX
+                       STOP RUN
+               END-COMPUTE
+               ADD CALC-ROW-VAL TO SUB-TOTAL-VAL
 
-               *> ADD TO ACCUMULATORS
-               ADD IN-QUANTITY(F-IDX) TO SUB-QTY
-               ADD CALC-ROW-VAL       TO SUB-TOTAL-VAL
-
-               *> PRINT DETAIL
                MOVE IN-CATEGORY(F-IDX)  TO PRN-CAT
                MOVE IN-ITEM-NAME(F-IDX) TO PRN-ITEM
                MOVE IN-QUANTITY(F-IDX)  TO PRN-QTY
                MOVE IN-PRICE(F-IDX)     TO PRN-PRICE
                MOVE CALC-ROW-VAL        TO PRN-ROW-TOT
-               
                DISPLAY DETAIL-LINE
                ADD 1 TO LINE-COUNT
-               
-               *> CLEAR CATEGORY ON PRINT FOR VISUAL CLEANLINESS
-               *> MOVE SPACES TO PRN-CAT.
            END-IF.
-           
-           ADD 1 TO F-IDX.
 
        *> ---------------------------------------------------
-       *> CONTROL BREAK HANDLER
+       *> CONTROL BREAK HANDLER: print, roll up, reset
        *> ---------------------------------------------------
        CATEGORY-BREAK.
+           PERFORM CHECK-PAGE.
            MOVE SUB-TOTAL-VAL TO PRN-SUB-VAL.
            DISPLAY SUBTOTAL-LINE.
            DISPLAY " ".
            ADD 2 TO LINE-COUNT.
 
-           *> ROLL UP TO GRAND TOTALS
-           ADD SUB-QTY TO GRAND-QTY.
            ADD SUB-TOTAL-VAL TO GRAND-TOTAL-VAL.
-
-           *> RESET SUB ACCUMULATORS
-           MOVE 0 TO SUB-QTY.
            MOVE 0 TO SUB-TOTAL-VAL.
-
-           *> UPDATE KEY
-           IF F-IDX <= 10
-               MOVE IN-CATEGORY(F-IDX) TO PREV-CATEGORY
-           END-IF.
 
        *> ---------------------------------------------------
        *> PRINTING UTILITIES
        *> ---------------------------------------------------
+       *> Room for the biggest print (the 2-line subtotal) or new page.
+       CHECK-PAGE.
+           IF LINE-COUNT + 2 > LINES-PER-PAGE
+               PERFORM PRINT-HEADINGS
+           END-IF.
+
        PRINT-HEADINGS.
            ADD 1 TO PAGE-NUM.
            MOVE PAGE-NUM TO PRN-PAGE-NUM.
@@ -179,7 +159,7 @@ IDENTIFICATION DIVISION.
            DISPLAY HEADER-LINE.
            DISPLAY HEADER-2.
            DISPLAY HEADER-LINE.
-           MOVE 4 TO LINE-COUNT.
+           MOVE 5 TO LINE-COUNT.
 
        PRINT-GRAND-TOTAL.
            DISPLAY HEADER-LINE.
