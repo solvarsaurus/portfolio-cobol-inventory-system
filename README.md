@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/assets/logo.jpg" alt="Logo: the letter S with an ESP32 board, wires and an SSD" width="180">
+</p>
+
 <h1 align="center">Cat-Co Logistics</h1>
 
 <p align="center">
@@ -27,15 +31,38 @@ cobc -x -free CAT_LOGISTICS.cob -o cat_logistics
 
 ## How it works
 
-```
-for each record:
-    if the category differs from the previous record:
-        print the subtotal of the previous category
-        add it to the grand total and reset the subtotal
-    value = quantity x price
-    add the value to the subtotal
-    print the detail line
-at the end: print the last subtotal, then the grand total
+```mermaid
+flowchart TD
+  subgraph Setup["Setup"]
+    A[Load 10 mock records] --> B[Print title art]
+    B --> C[PREV-CATEGORY = category of record 1]
+  end
+  subgraph Loop["For each record, F-IDX 1 to 10"]
+    D{Blank record?}
+    E{Category changed?}
+    F[Category break]
+    G{Page full?}
+    H[Print page heading]
+    I["Row value = qty x price"]
+    J[Add to subtotal, print detail line]
+  end
+  subgraph Break["Category break"]
+    K["Check page, print subtotal"]
+    L[Add subtotal to grand total, reset subtotal]
+  end
+  subgraph Finish["Finish"]
+    M[Final category break] --> N[Print grand total] --> O[Print BATCH COMPLETED]
+  end
+  C --> D
+  D -- yes --> M
+  D -- no --> E
+  E -- yes --> F --> E2[PREV-CATEGORY = this category] --> G
+  E -- no --> G
+  G -- yes --> H --> I
+  G -- no --> I
+  I --> J --> D
+  J -. "after record 10" .-> M
+  F -.-> K --> L
 ```
 
 | Field | Picture | Meaning |
